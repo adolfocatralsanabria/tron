@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>TRON: Humano vs IA</title>
+    <style>
+        body { background-color: #000; color: #0ff; text-align: center; font-family: 'Courier New', monospace; margin: 0; overflow: hidden; }
+        canvas { border: 5px solid #044; display: block; margin: 20px auto; box-shadow: 0 0 30px #0ff4; }
+        .ui { font-size: 24px; margin-top: 10px; }
+        .controls { color: #888; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">TRON: HUMANO (NARANJA) vs IA (AZUL)</div>
+    <div id="status" class="ui" style="color: #fff;">¡LUCHA POR TU VIDA!</div>
+    <div class="controls">Usa las FLECHAS para conducir | 'R' para reiniciar</div>
+    <canvas id="tronCanvas" width="800" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById("tronCanvas");
+        const ctx = canvas.getContext("2d");
+        const statusText = document.getElementById("status");
+
+        const UNIT = 4;
+        let gameActive = true;
+        const grid = Array(canvas.width).fill().map(() => Array(canvas.height).fill(false));
+
+        const p1 = { // LA IA
+            x: 100, y: 300, dx: UNIT, dy: 0, color: "#00ffff", nextDir: {dx: UNIT, dy: 0}
+        };
+        const p2 = { // TÚ
+            x: 700, y: 300, dx: -UNIT, dy: 0, color: "#ff8800", nextDir: {dx: -UNIT, dy: 0}
+        };
+
+        function isOccupied(x, y) {
+            if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return true;
+            return grid[x][y];
+        }
+
+        function iaBrain() {
+            // 1. Mirar hacia adelante
+            let nextX = p1.x + p1.dx;
+            let nextY = p1.y + p1.dy;
+
+            // 2. Si hay peligro, decidir giro
+            if (isOccupied(nextX, nextY)) {
+                // Probar giro 90 grados (izquierda y derecha relativas)
+                const possibleMoves = [
+                    {dx: 0, dy: -UNIT}, {dx: 0, dy: UNIT},
+                    {dx: -UNIT, dy: 0}, {dx: UNIT, dy: 0}
+                ];
+
+                for (let move of possibleMoves) {
+                    // Evitar girar 180 grados (muerte segura)
+                    if (move.dx === -p1.dx && move.dy === -p1.dy) continue;
+                    
+                    if (!isOccupied(p1.x + move.dx, p1.y + move.dy)) {
+                        p1.nextDir = move;
+                        break; 
+                    }
+                }
+            }
+        }
+
+        function updatePlayer(p, isIA) {
+            if (isIA) iaBrain();
+
+            p.dx = p.nextDir.dx;
+            p.dy = p.nextDir.dy;
+
+            // Registrar posición en el grid de colisiones
+            for(let i=0; i<UNIT; i++) {
+                for(let j=0; j<UNIT; j++) {
+                    if (p.x+i < canvas.width && p.y+j < canvas.height && p.x+i >=0 && p.y+j >=0) {
+                        grid[p.x+i][p.y+j] = true;
+                    }
+                }
+            }
+
+            p.x += p.dx;
+            p.y += p.dy;
+
+            if (p.x < 0 || p.x >= canvas.width || p.y < 0 || p.y >= canvas.height || grid[p.x][p.y]) {
+                return false;
+            }
+            return true;
+        }
+
+        function drawPlayer(p) {
+            ctx.fillStyle = p.color;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = p.color;
+            ctx.fillRect(p.x, p.y, UNIT, UNIT);
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+
+            const p1Alive = updatePlayer(p1, true);
+            const p2Alive = updatePlayer(p2, false);
+
+            if (!p1Alive || !p2Alive) {
+                gameActive = false;
+                if (!p1Alive && !p2Alive) statusText.innerText = "¡EMPATE!";
+                else if (!p1Alive) statusText.innerText = "¡GANASTE, PROGRAMA!";
+                else statusText.innerText = "LA IA TE HA ELIMINADO";
+            }
+
+            drawPlayer(p1);
+            drawPlayer(p2);
+
+            setTimeout(() => requestAnimationFrame(gameLoop), 25);
+        }
+
+        window.addEventListener("keydown", e => {
+            if (e.key === "ArrowUp" && p2.dy === 0) p2.nextDir = {dx: 0, dy: -UNIT};
+            if (e.key === "ArrowDown" && p2.dy === 0) p2.nextDir = {dx: 0, dy: UNIT};
+            if (e.key === "ArrowLeft" && p2.dx === 0) p2.nextDir = {dx: -UNIT, dy: 0};
+            if (e.key === "ArrowRight" && p2.dx === 0) p2.nextDir = {dx: UNIT, dy: 0};
+            if (e.key.toLowerCase() === "r") location.reload();
+        });
+
+        gameLoop();
+    </script>
+</body>
+</html>
